@@ -1,0 +1,6 @@
+if SHIELD_Z11_LEFT
+
+config ZMK_KEYBOARD_NAME
+    default "Keychron Z11 L"
+
+endif

@@ -1,0 +1,42 @@
+name: Build Z11 UF2
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    uses: zmkfirmware/zmk/.github/workflows/build-user-config.yml@v0.3
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download firmware artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: firmware
+          path: out_fw
+
+      - name: Push .uf2 files to orphan firmware branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p publish_dir
+          find out_fw -type f -name "*.uf2" -exec cp {} publish_dir/ \;
+          ls -la publish_dir
+          printf '{"sha":"%s","timestamp":"%s"}\n' "${{ github.sha }}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > publish_dir/build-meta.json
+          cd publish_dir
+          git init
+          git config user.name "Z11 UF2 Builder"
+          git config user.email "builder@users.noreply.github.com"
+          git checkout --orphan firmware
+          git add .
+          git commit -m "Publish UF2 for ${{ github.sha }}"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" HEAD:firmware
